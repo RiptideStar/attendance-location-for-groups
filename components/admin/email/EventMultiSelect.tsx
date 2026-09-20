@@ -19,6 +19,8 @@ interface EventMultiSelectProps {
   onDateToChange: (date: string) => void;
   firstTimeOnly: boolean;
   onFirstTimeOnlyChange: (firstTimeOnly: boolean) => void;
+  firstTimeRawCount: number | null;
+  firstTimeCountLoading: boolean;
   onNext: () => void;
   nextButtonText?: string;
 }
@@ -36,6 +38,8 @@ export function EventMultiSelect({
   onDateToChange,
   firstTimeOnly,
   onFirstTimeOnlyChange,
+  firstTimeRawCount,
+  firstTimeCountLoading,
   onNext,
   nextButtonText = "Next: Compose Email",
 }: EventMultiSelectProps) {
@@ -201,8 +205,17 @@ export function EventMultiSelect({
             : `${selectedEventIds.length} event${
                 selectedEventIds.length !== 1 ? "s" : ""
               } selected`}{" "}
-          ({totalAttendees} attendees before deduplication)
-          {firstTimeOnly ? " · First-time filter enabled" : ""}
+          {!firstTimeOnly && `(${totalAttendees} attendees before deduplication)`}
+          {firstTimeOnly && (
+            <>
+              {" "}
+              (
+              {firstTimeCountLoading
+                ? "calculating first-time attendees…"
+                : `${firstTimeRawCount ?? 0} first-time attendees before deduplication`}
+              )
+            </>
+          )}
         </div>
         <button
           onClick={onNext}

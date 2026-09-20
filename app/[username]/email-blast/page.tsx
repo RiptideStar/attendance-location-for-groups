@@ -41,6 +41,8 @@ export default function EmailBlastPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [firstTimeOnly, setFirstTimeOnly] = useState(false);
+  const [firstTimeRawCount, setFirstTimeRawCount] = useState<number | null>(null);
+  const [firstTimeCountLoading, setFirstTimeCountLoading] = useState(false);
 
   // Email content (compose tab)
   const [subject, setSubject] = useState("");
@@ -92,6 +94,57 @@ export default function EmailBlastPage() {
     fetchEvents();
     fetchTemplates();
   }, [fetchEvents, fetchTemplates]);
+
+  useEffect(() => {
+    if (!firstTimeOnly) {
+      setFirstTimeRawCount(null);
+      setFirstTimeCountLoading(false);
+      return;
+    }
+
+    if (!selectAll && selectedEventIds.length === 0) {
+      setFirstTimeRawCount(0);
+      setFirstTimeCountLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setFirstTimeCountLoading(true);
+
+    fetch("/api/email-blast/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        eventIds: selectAll ? [] : selectedEventIds,
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
+        firstTimeOnly: true,
+      }),
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Failed to get preview");
+        }
+        setFirstTimeRawCount(
+          typeof data.rawRecipientCount === "number"
+            ? data.rawRecipientCount
+            : data.recipientCount
+        );
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          console.error("Error fetching first-time count:", err);
+          setFirstTimeRawCount(null);
+        }
+      })
+      .finally(() => {
+        setFirstTimeCountLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [firstTimeOnly, selectAll, selectedEventIds, dateFrom, dateTo]);
 
   // Compose tab handlers
   const handlePreview = async () => {
@@ -164,6 +217,8 @@ export default function EmailBlastPage() {
     setDateFrom("");
     setDateTo("");
     setFirstTimeOnly(false);
+    setFirstTimeRawCount(null);
+    setFirstTimeCountLoading(false);
     setSubject("");
     setBody("");
     setIsHtml(false);
@@ -430,6 +485,8 @@ export default function EmailBlastPage() {
                   onDateToChange={setDateTo}
                   firstTimeOnly={firstTimeOnly}
                   onFirstTimeOnlyChange={setFirstTimeOnly}
+                  firstTimeRawCount={firstTimeRawCount}
+                  firstTimeCountLoading={firstTimeCountLoading}
                   onNext={
                     isTemplateSendMode
                       ? handleTemplateSend

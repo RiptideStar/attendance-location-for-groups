@@ -90,7 +90,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Deduplicate by email (keep first occurrence)
+    let rawRecipientCount = 0;
+    // Deduplicate by email (keep earliest selected event)
     const emailMap = new Map<string, { email: string; name: string; eventStartMs: number }>();
     const eventSet = new Set<string>();
     const eventTitles: string[] = [];
@@ -103,8 +104,15 @@ export async function POST(request: NextRequest) {
       };
       const emailKey = String(attendee.email).toLowerCase();
       const eventStartMs = new Date(event.start_time).getTime();
+      const isFirstTimeEligible = !firstTimeOnly || (
+        earliestStartByEmail?.get(emailKey) === eventStartMs
+      );
+
+      if (isFirstTimeEligible) {
+        rawRecipientCount += 1;
+      }
       const existing = emailMap.get(emailKey);
-      if (!existing || eventStartMs < existing.eventStartMs) {
+      if (isFirstTimeEligible && (!existing || eventStartMs < existing.eventStartMs)) {
         emailMap.set(emailKey, {
           email: attendee.email,
           name: attendee.name,
@@ -128,6 +136,7 @@ export async function POST(request: NextRequest) {
 
     const preview: EmailBlastPreview = {
       recipientCount: recipients.length,
+      rawRecipientCount,
       recipients: recipients.slice(0, 10), // First 10 for preview
       totalEvents: eventSet.size,
       eventTitles: eventTitles.slice(0, 5), // First 5 event titles

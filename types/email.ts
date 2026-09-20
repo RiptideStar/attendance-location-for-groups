@@ -27,6 +27,7 @@ export interface EmailBlastPreview {
   recipients: EmailBlastRecipient[]; // First 10 for preview
   totalEvents: number;
   eventTitles: string[]; // List of event titles included
+  rawRecipientCount?: number; // Before deduplication (and optional filters)
 }
 
 export interface EmailBlastResponse {
